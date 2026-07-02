@@ -1,0 +1,33 @@
+version: "3.8"
+
+services:
+  db:
+    image: postgres:13
+    restart: always
+    environment:
+      POSTGRES_DB: job_board_db
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432" # Mapowanie portu, jeśli chcesz mieć dostęp do bazy danych z hosta
+    volumes:
+      - db_data:/var/lib/postgresql/data # Trwała pamięć dla danych bazy danych
+    healthcheck: # Dodajemy healthcheck dla bazy danych
+      test: ["CMD-SHELL", "pg_isready -U user -d job_board_db"] # Sprawdza, czy baza danych jest gotowa
+      interval: 5s # Sprawdzaj co 5 sekund
+      timeout: 5s # Czas na odpowiedź
+      retries: 5 # Liczba ponownych prób przed uznaniem, że usługa jest niezdrowa
+      start_period: 10s # Daj bazie danych 10 sekund na start, zanim zacznie sprawdzać
+
+  scraper:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy # Uruchom scraper TYLKO GDY usługa 'db' jest zdrowa
+    environment:
+      DATABASE_URL: postgresql://user:password@db:5432/job_board_db # Adres bazy danych w sieci Dockera
+    volumes:
+      - ./output:/app/output # Mapowanie katalogu 'output' z kontenera na hosta
+
+volumes:
+  db_data: # Definicja woluminu dla danych bazy danych
